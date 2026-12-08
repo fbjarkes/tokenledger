@@ -3,7 +3,7 @@
 set -euo pipefail
 export PATH="$HOME/.bun/bin:$PATH"          # cron's PATH doesn't include bun
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
-VER="X.Y.Z"                                  # pin the ccusage version
+VER="20.1.2"                                  # pin the ccusage version
 
 out=$(mktemp); trap 'rm -f "$out"' EXIT
 bun x "ccusage@$VER" daily --json > "$out"  # if ccusage fails, nothing is posted

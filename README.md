@@ -158,7 +158,7 @@ Keep the clone inside your user profile: its default permissions mean only you (
   would corrupt the JSON.
 - The task runs hourly at a random minute, without a console window, and catches up after sleep or boot.
 
-Both clients pin the ccusage version (`VER=X.Y.Z`). Set it to a real version before installing:
+Both clients pin the ccusage version (`VER`, currently 20.1.2). To upgrade, change it in both scripts; check the latest with
 `bun x ccusage@latest --version`.
 
 ## Reading the data

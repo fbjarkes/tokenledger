@@ -1,7 +1,7 @@
 @echo off
 rem Run from the repo checkout. Reads <repo>\url and <repo>\auth-header (both gitignored).
 setlocal
-set "VER=X.Y.Z"
+set "VER=20.1.2"
 for %%I in ("%~dp0..\..") do set "ROOT=%%~fI"
 set "DIR=%LOCALAPPDATA%\tokenledger"
 set "OUT=%TEMP%\tokenledger-push.json"
