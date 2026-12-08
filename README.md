@@ -31,6 +31,7 @@ schema.sql                  shared: the one schema every backend writes
 host_tokens.json            shared: {"<sha256(token)>": "<host>"}; hashes only, safe to commit
 core/python/ledger.py       shared by aws + gcp: auth, validation, upsert
 client/linux/               cron push script
+client/macos/               push script + launchd installer
 client/windows/             push script (.cmd) + Task Scheduler installer
 scripts/new-host-token.sh   generates a host token and registers its hash
 tests/                      unit tests, sample payload, end-to-end smoke test
@@ -153,6 +154,17 @@ Plain cron doesn't catch up on runs missed while the machine was off. On a machi
 ( crontab -l; echo "@reboot sleep 300 && $PWD/client/linux/tokenledger-push.sh >> $HOME/.cache/tokenledger-push.log 2>&1" ) | crontab -
 ```
 
+**macOS (launchd)**: needs bun (`curl -fsSL https://bun.sh/install | bash`). `curl` is built in.
+```bash
+cd ~/git/tokenledger                         # your clone
+echo "https://<ingest-url>/" > url
+printf 'Authorization: Bearer %s\n' "<token>" > auth-header
+chmod 600 auth-header
+client/macos/tokenledger-push.sh             # run once by hand
+client/macos/install-launchd.sh
+```
+This runs once a day at 23:xx, a random minute per host, and logs to `~/.cache/tokenledger-push.log`. If the Mac is asleep at that time, launchd runs the job once when it wakes up (missed runs coalesce). A day skipped entirely loses nothing: the next push carries the full history. To force a run, `launchctl kickstart -k "gui/$(id -u)/local.fbjarkes.tokenledger-push"`.
+
 **Windows 11 (Task Scheduler)**: needs bun (`powershell -c "irm bun.sh/install.ps1 | iex"`). `curl.exe` is built in.
 ```powershell
 cd $env:USERPROFILE\git\tokenledger           # your clone
@@ -168,7 +180,7 @@ Keep the clone inside your user profile: its default permissions mean only you (
 - The task runs once a day at 23:xx (a random minute per host), without a console window. If the PC was off
   or asleep at that time, it runs as soon as the PC is back.
 
-Both clients pin the ccusage version (`VER`, currently 20.1.2). To upgrade, change it in both scripts; check the latest with
+All three clients pin the ccusage version (`VER`, currently 20.1.2). To upgrade, change it in all three scripts; check the latest with
 `bun x ccusage@latest --version`.
 
 ## Reading the data
