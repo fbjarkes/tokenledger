@@ -1,0 +1,18 @@
+# Shared files copied into backend packages at build time (source of truth is the repo root / core/)
+backends/aws/ingest/schema.sql
+backends/aws/ingest/host_tokens.json
+backends/aws/ingest/ledger.py
+backends/gcp/schema.sql
+backends/gcp/host_tokens.json
+backends/gcp/ledger.py
+
+# Build output / deps
+.aws-sam/
+samconfig.toml
+node_modules/
+.wrangler/
+__pycache__/
+*.pyc
+
+# Local databases
+*.db

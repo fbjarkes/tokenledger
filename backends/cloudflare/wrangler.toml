@@ -1,0 +1,8 @@
+name = "tokenledger-ingest"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+rules = [{ type = "Text", globs = ["**/*.sql"], fallthrough = true }]
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "tokenledger"

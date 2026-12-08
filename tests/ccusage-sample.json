@@ -1,0 +1,167 @@
+{
+  "daily": [
+    {
+      "agent": "all",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "inputTokens": 0,
+      "metadata": {
+        "agents": [
+          "copilot"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0.25,
+          "inputTokens": 0,
+          "modelName": "unknown",
+          "outputTokens": 0,
+          "storedCost": 0.25
+        }
+      ],
+      "modelsUsed": [
+        "unknown"
+      ],
+      "outputTokens": 0,
+      "period": "2026-11-02",
+      "totalCost": 0.25,
+      "totalTokens": 0
+    },
+    {
+      "agent": "all",
+      "cacheCreationTokens": 100000,
+      "cacheReadTokens": 2000000,
+      "inputTokens": 100,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 100000,
+          "cacheCreationTokens": 100000,
+          "cacheReadTokens": 2000000,
+          "cost": 1.5,
+          "inputTokens": 100,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 10000
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-5-5"
+      ],
+      "outputTokens": 10000,
+      "period": "2026-11-05",
+      "totalCost": 1.5,
+      "totalTokens": 2110100
+    },
+    {
+      "agent": "all",
+      "cacheCreationTokens": 220000,
+      "cacheReadTokens": 4010000,
+      "inputTokens": 210,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 200000,
+          "cacheCreationTokens": 200000,
+          "cacheReadTokens": 4000000,
+          "cost": 3.0,
+          "inputTokens": 200,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 20000
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 20000,
+          "cacheReadTokens": 10000,
+          "cost": 0.01,
+          "inputTokens": 10,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 1000
+        }
+      ],
+      "modelsUsed": [
+        "claude-haiku-5-5",
+        "claude-opus-5-5"
+      ],
+      "outputTokens": 21000,
+      "period": "2026-11-06",
+      "totalCost": 3.01,
+      "totalTokens": 4251210
+    },
+    {
+      "agent": "all",
+      "cacheCreationTokens": 50000,
+      "cacheReadTokens": 1000000,
+      "inputTokens": 50,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 50000,
+          "cacheCreationTokens": 50000,
+          "cacheReadTokens": 1000000,
+          "cost": 0.75,
+          "inputTokens": 50,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 5000
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-5-5"
+      ],
+      "outputTokens": 5000,
+      "period": "2026-11-10",
+      "totalCost": 0.75,
+      "totalTokens": 1055050
+    },
+    {
+      "agent": "all",
+      "cacheCreationTokens": 30000,
+      "cacheReadTokens": 300000,
+      "inputTokens": 20,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 30000,
+          "cacheCreationTokens": 30000,
+          "cacheReadTokens": 300000,
+          "cost": 0.4,
+          "inputTokens": 20,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 2000
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-5-5"
+      ],
+      "outputTokens": 2000,
+      "period": "2026-11-11",
+      "totalCost": 0.4,
+      "totalTokens": 332020
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 400000,
+    "cacheReadTokens": 7310000,
+    "inputTokens": 380,
+    "outputTokens": 38000,
+    "totalCost": 5.91,
+    "totalTokens": 7748380
+  }
+}
