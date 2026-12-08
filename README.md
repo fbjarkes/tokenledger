@@ -61,7 +61,7 @@ Content-Type: application/json
 | `429` / `503` | busy, or retries ran out | retry (`curl --retry`) |
 
 - **The host's identity comes from its token.** The client never sends a host name. A host can only write its own rows.
-- **Upsert only, never delete.** Each host posts its full history every hour. Claude Code deletes transcripts
+- **Upsert only, never delete.** Each host posts its full history once a day. Claude Code deletes transcripts
   after `cleanupPeriodDays` (default 30), so old days eventually stop appearing in a host's output. The
   server keeps them anyway.
 - **Conditional write:** read `usage.db` along with its version (ETag or generation), apply the upsert, and
@@ -141,7 +141,16 @@ printf 'Authorization: Bearer %s\n' "<token>" > auth-header
 chmod 600 auth-header
 client/linux/tokenledger-push.sh             # run once by hand
 mkdir -p ~/.cache
-( crontab -l 2>/dev/null; echo "$((RANDOM % 60)) * * * * $PWD/client/linux/tokenledger-push.sh >> $HOME/.cache/tokenledger-push.log 2>&1" ) | crontab -
+( crontab -l 2>/dev/null; echo "$((RANDOM % 60)) 23 * * * $PWD/client/linux/tokenledger-push.sh >> $HOME/.cache/tokenledger-push.log 2>&1" ) | crontab -
+```
+This runs once a day at 23:xx, a random minute per host. Once a day is enough: every push carries the
+host's full history, so a missed run loses nothing and the next one fills the gap. The data lags by up to
+a day.
+
+Plain cron doesn't catch up on runs missed while the machine was off. On a machine that's often off at
+23:xx, also add a run at boot:
+```bash
+( crontab -l; echo "@reboot sleep 300 && $PWD/client/linux/tokenledger-push.sh >> $HOME/.cache/tokenledger-push.log 2>&1" ) | crontab -
 ```
 
 **Windows 11 (Task Scheduler)**: needs bun (`powershell -c "irm bun.sh/install.ps1 | iex"`). `curl.exe` is built in.
@@ -156,7 +165,8 @@ Start-ScheduledTask tokenledger-push      # then check %LOCALAPPDATA%\tokenledge
 Keep the clone inside your user profile: its default permissions mean only you (and admins) can read `auth-header`.
 - The push script is a `.cmd` file on purpose: PowerShell 5.1 re-encodes a native program's output, which
   would corrupt the JSON.
-- The task runs hourly at a random minute, without a console window, and catches up after sleep or boot.
+- The task runs once a day at 23:xx (a random minute per host), without a console window. If the PC was off
+  or asleep at that time, it runs as soon as the PC is back.
 
 Both clients pin the ccusage version (`VER`, currently 20.1.2). To upgrade, change it in both scripts; check the latest with
 `bun x ccusage@latest --version`.
