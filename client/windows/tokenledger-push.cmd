@@ -1,11 +1,12 @@
 @echo off
+rem Run from the repo checkout. Reads <repo>\url and <repo>\auth-header (both gitignored).
 setlocal
 set "VER=X.Y.Z"
-set "CFG=%USERPROFILE%\.config\tokenledger"
+for %%I in ("%~dp0..\..") do set "ROOT=%%~fI"
 set "DIR=%LOCALAPPDATA%\tokenledger"
 set "OUT=%TEMP%\tokenledger-push.json"
 set "LOG=%DIR%\push.log"
-set /p URL=<"%CFG%\url"
+set /p URL=<"%ROOT%\url"
 if not exist "%DIR%" mkdir "%DIR%"
 
 echo [%DATE% %TIME%] start>> "%LOG%"
@@ -13,7 +14,7 @@ echo [%DATE% %TIME%] start>> "%LOG%"
 if errorlevel 1 (echo ccusage failed>> "%LOG%" & exit /b 1)
 
 curl.exe -fsS --retry 5 --retry-all-errors --max-time 30 ^
-  -H @"%CFG%\auth-header" ^
+  -H @"%ROOT%\auth-header" ^
   -H "Content-Type: application/json" ^
   --data-binary @"%OUT%" "%URL%" >> "%LOG%" 2>&1
 set "RC=%ERRORLEVEL%"

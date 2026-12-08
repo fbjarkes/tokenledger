@@ -1,4 +1,4 @@
-$script   = "$env:USERPROFILE\bin\tokenledger-push.cmd"
+$script   = Join-Path $PSScriptRoot "tokenledger-push.cmd"   # runs from the repo checkout
 $minute   = Get-Random -Minimum 0 -Maximum 60
 # conhost --headless: runs without a console window flashing up every hour
 $action   = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless cmd.exe /c `"$script`""

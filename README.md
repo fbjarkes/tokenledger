@@ -80,7 +80,8 @@ addition. The `raw` column keeps each original day object verbatim, so a ccusage
 scripts/new-host-token.sh desk-linux      # prints the token; adds its hash to host_tokens.json
 scripts/new-host-token.sh laptop-win11
 ```
-Commit `host_tokens.json`, deploy (or redeploy) the backend, and put each token on its host. To revoke a
+Commit `host_tokens.json`, deploy (or redeploy) the backend, and put each token in the `auth-header` file
+of that host's clone (see [Install the client](#4-install-the-client)). To revoke a
 host, delete its line and redeploy. Host names are visible in the public `usage.db`, so pick neutral ones if that matters.
 
 ### 2. Deploy a backend
@@ -122,30 +123,37 @@ throwaway token, or delete those rows afterwards.
 
 ### 4. Install the client
 
-Both clients read `~/.config/tokenledger/url` and `~/.config/tokenledger/auth-header`. To move a host to
-another backend, change `url`.
+Each host runs the client straight from its own clone of this repo. The scripts find the repo root from
+their own location and read two gitignored files there:
+
+| File | Contents |
+|---|---|
+| `url` | the ingest URL. To move a host to another backend, change this file. |
+| `auth-header` | `Authorization: Bearer <token>`, this host's token |
+
+Don't move or copy the scripts out of the repo; the scheduled job points at the clone.
 
 **Linux (cron)**:
 ```bash
-install -m 755 client/linux/tokenledger-push.sh ~/.local/bin/
-mkdir -p ~/.config/tokenledger ~/.cache
-echo "https://<ingest-url>/" > ~/.config/tokenledger/url
-printf 'Authorization: Bearer %s\n' "<token>" > ~/.config/tokenledger/auth-header
-chmod 600 ~/.config/tokenledger/auth-header
-~/.local/bin/tokenledger-push.sh             # run once by hand
-( crontab -l 2>/dev/null; echo "$((RANDOM % 60)) * * * * $HOME/.local/bin/tokenledger-push.sh >> $HOME/.cache/tokenledger-push.log 2>&1" ) | crontab -
+cd ~/git/tokenledger                         # your clone
+echo "https://<ingest-url>/" > url
+printf 'Authorization: Bearer %s\n' "<token>" > auth-header
+chmod 600 auth-header
+client/linux/tokenledger-push.sh             # run once by hand
+mkdir -p ~/.cache
+( crontab -l 2>/dev/null; echo "$((RANDOM % 60)) * * * * $PWD/client/linux/tokenledger-push.sh >> $HOME/.cache/tokenledger-push.log 2>&1" ) | crontab -
 ```
 
 **Windows 11 (Task Scheduler)**: needs bun (`powershell -c "irm bun.sh/install.ps1 | iex"`). `curl.exe` is built in.
 ```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE\bin", "$env:USERPROFILE\.config\tokenledger" | Out-Null
-Copy-Item client\windows\tokenledger-push.cmd "$env:USERPROFILE\bin\"
+cd $env:USERPROFILE\git\tokenledger           # your clone
 # ASCII, so there's no BOM: a BOM would corrupt the URL and the header
-Set-Content "$env:USERPROFILE\.config\tokenledger\url"         "https://<ingest-url>/"         -Encoding ascii
-Set-Content "$env:USERPROFILE\.config\tokenledger\auth-header" "Authorization: Bearer <token>" -Encoding ascii
+Set-Content url         "https://<ingest-url>/"         -Encoding ascii
+Set-Content auth-header "Authorization: Bearer <token>" -Encoding ascii
 powershell -ExecutionPolicy Bypass -File client\windows\install-task.ps1
 Start-ScheduledTask tokenledger-push      # then check %LOCALAPPDATA%\tokenledger\push.log
 ```
+Keep the clone inside your user profile: its default permissions mean only you (and admins) can read `auth-header`.
 - The push script is a `.cmd` file on purpose: PowerShell 5.1 re-encodes a native program's output, which
   would corrupt the JSON.
 - The task runs hourly at a random minute, without a console window, and catches up after sleep or boot.
