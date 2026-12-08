@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: tokenledger - ccusage ingest into SQLite on S3
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub tokenledger-${AWS::AccountId}-${AWS::Region}
+      PublicAccessBlockConfiguration:   # allow a bucket *policy* for public read; ACLs stay blocked
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, HEAD]
+            AllowedOrigins: ["*"]
+            AllowedHeaders: [Range]
+            ExposedHeaders: [Content-Length, Content-Range, Accept-Ranges, ETag]
+
+  DataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DataBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicReadUsageDb
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub ${DataBucket.Arn}/usage.db   # only this one object is public
+
+  IngestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/tokenledger-ingest
+      RetentionInDays: 14
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: IngestLogs
+    Properties:
+      FunctionName: tokenledger-ingest
+      CodeUri: ingest/
+      Handler: app.handler
+      Runtime: python3.13
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 30
+      ReservedConcurrentExecutions: 1   # one write at a time + cost cap; see TODO for new accounts
+      Environment:
+        Variables:
+          BUCKET: !Ref DataBucket
+          DB_KEY: usage.db
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub ${DataBucket.Arn}/usage.db
+            - Effect: Allow            # without this, a missing key returns 403 instead of NoSuchKey
+              Action: s3:ListBucket
+              Resource: !GetAtt DataBucket.Arn
+      FunctionUrlConfig:
+        AuthType: NONE                 # auth is the bearer token, checked in code
+
+Outputs:
+  IngestUrl:
+    Value: !GetAtt IngestFunctionUrl.FunctionUrl
+  DbUrl:
+    Value: !Sub https://${DataBucket.RegionalDomainName}/usage.db
