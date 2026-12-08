@@ -17,5 +17,6 @@ __pycache__/
 # Local databases
 *.db
 
-# Local client credentials (per host, never commit)
+# Local client config (per host, never commit)
 /auth-header
+/url
