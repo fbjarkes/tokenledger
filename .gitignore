@@ -20,3 +20,7 @@ __pycache__/
 # Local client config (per host, never commit)
 /auth-header
 /url
+
+# Agent skills are personal: keep the folder (and the .claude/skills symlink), ignore its contents
+.agents/skills/*
+!.agents/skills/.gitkeep
