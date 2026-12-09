@@ -96,13 +96,8 @@ Today the Function URL is `AuthType: NONE`, and the bearer check runs inside the
 billed invocation. `ReservedConcurrentExecutions: 1` bounds the spend (at most about one instance's worth,
 roughly $2–4 a day under a nonstop flood), but only if the reservation is actually there.
 
-**3a. Fix the README operator note (do this first).** It currently says to *remove*
-`ReservedConcurrentExecutions` on accounts with the default concurrency quota of 10. That removes the cost
-cap. Replace it with:
-
-> Accounts with the default concurrency quota of 10 can't reserve concurrency, so the deploy fails. Request
-> a Lambda concurrent-executions increase in Service Quotas (it's free and usually approved within a day)
-> rather than deleting the line: the reservation of 1 is the Lambda cost cap.
+**3a. README operator note:** done on this branch. It used to say to remove `ReservedConcurrentExecutions`,
+which removed the cost cap. Now it says to request a quota increase instead.
 
 **3b. Rate-limit before Lambda.** Choose one:
 

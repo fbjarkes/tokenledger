@@ -363,7 +363,9 @@ package; those copies are gitignored. The Cloudflare Worker imports the shared f
   - IAM: the deploying identity must be allowed to create and manage roles named `tokenledger-*` (and
     `iam:PassRole` on them). Without that, the deploy fails on `iam:CreateRole`.
   - Accounts with the default concurrency quota of 10 can't reserve concurrency, so the deploy fails.
-    Remove `ReservedConcurrentExecutions` from the template; the `If-Match` retry still keeps writes correct.
+    Don't remove `ReservedConcurrentExecutions` from the template: the reservation of 1 is the Lambda cost
+    cap, because throttled calls aren't billed. Request an increase to "Concurrent executions" for Lambda in
+    Service Quotas instead. It's free and usually approved within a day.
   - If `put_object` rejects `IfMatch`, the boto3 bundled with the Lambda runtime is too old. Add `boto3`
     to `backends/aws/ingest/requirements.txt`.
   - If the Function URL returns 403 even with a valid token, check that the function's resource policy

@@ -115,7 +115,7 @@ Resources:
       Architectures: [arm64]
       MemorySize: 256
       Timeout: 30
-      ReservedConcurrentExecutions: 1   # one write at a time + cost cap; see TODO for new accounts
+      ReservedConcurrentExecutions: 1   # one write at a time + cost cap; never remove (README, operator notes)
       Environment:
         Variables:
           BUCKET: !Ref DataBucket
