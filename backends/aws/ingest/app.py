@@ -51,6 +51,8 @@ def handler(event, context):
         return resp(401, {"error": "unauthorized"})
 
     body = event.get("body") or ""
+    if len(body) > ledger.MAX_BODY_BYTES * 4 // 3 + 4:   # base64 upper bound; checked again after decoding
+        return resp(413, {"error": "payload too large"})
     if event.get("isBase64Encoded"):
         body = base64.b64decode(body)
     days = ledger.parse_payload(body)
@@ -59,11 +61,11 @@ def handler(event, context):
 
     for attempt in range(5):
         etag = download()
-        rows = ledger.apply(LOCAL, host, days)
+        result = {"host": host, **ledger.apply(LOCAL, host, days)}
         try:
             upload(etag)
-            print(json.dumps({"host": host, "days": len(days), "modelRows": rows, "attempt": attempt}))
-            return resp(200, {"host": host, "days": len(days), "modelRows": rows})
+            print(json.dumps({**result, "attempt": attempt}))
+            return resp(200, result)
         except ClientError as e:
             if e.response["Error"]["Code"] not in ("PreconditionFailed", "ConditionalRequestConflict"):
                 raise

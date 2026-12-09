@@ -60,9 +60,9 @@ cd ~/git/tokenledger
 **3. Write the two config files:**
 ```bash
 echo "<ingest-url>" > url
-printf 'Authorization: Bearer %s\n' "<token>" > auth-header
-chmod 600 auth-header
+read -rsp 'token: ' t && (umask 077; printf 'Authorization: Bearer %s\n' "$t" > auth-header); unset t; echo
 ```
+`read -s` keeps the token out of your shell history, and `umask 077` creates the file readable only by you.
 
 **4. Push once by hand:**
 ```bash
@@ -107,9 +107,9 @@ cd ~/git/tokenledger
 **3. Write the two config files:**
 ```bash
 echo "<ingest-url>" > url
-printf 'Authorization: Bearer %s\n' "<token>" > auth-header
-chmod 600 auth-header
+read -rsp 'token: ' t && (umask 077; printf 'Authorization: Bearer %s\n' "$t" > auth-header); unset t; echo
 ```
+`read -s` keeps the token out of your shell history, and `umask 077` creates the file readable only by you.
 
 **4. Push once by hand:**
 ```bash
@@ -288,8 +288,10 @@ Give the function's service account `roles/storage.objectUser` on the bucket.
 
 ### Smoke test (any backend)
 ```bash
-tests/smoke.sh <ingest-url> <token> <db-url>
+(umask 077; printf 'Authorization: Bearer %s\n' "<token>" > /tmp/smoke-header)   # or: read -rs, as above
+tests/smoke.sh <ingest-url> /tmp/smoke-header <db-url>
 ```
+The token is read from a header file, so it never appears in `ps` output.
 This posts `tests/ccusage-sample.json` (made-up numbers) and prints the per-host totals from the public
 `usage.db`. Every backend must print the same result. It stores the sample under that token's host, so use
 a throwaway host.
@@ -308,14 +310,23 @@ Content-Type: application/json
 
 | Status | Meaning | Client action |
 |---|---|---|
-| `200 {"host","days","modelRows"}` | stored | — |
-| `400` | body isn't ccusage daily JSON | fix the client |
+| `200 {"host","days","modelRows","stale"}` | stored; `days` counts the days written, `stale` lists the days skipped (see below) | — |
+| `400` | body isn't ccusage daily JSON, or breaks a limit below | fix the client |
+| `413` | body over 2 MiB | fix the client |
 | `401` | unknown token | fix the token |
 | `405` | not a POST | — |
 | `429` / `503` | busy, or retries ran out | retry (`curl --retry`) |
 
 - **The host's identity comes from its token.** The client never sends a host name. A host can only write its own rows.
 - **Upsert only, never delete.** Days that disappear from a host's later pushes are kept.
+- **Totals never go down.** If a pushed day's `totalTokens` or `totalCost` is lower than the stored row, the
+  day is skipped and listed in `stale`. ccusage totals for a past day only grow, so a decrease means a stale
+  snapshot or a tampered client. To accept a real correction, delete the row by hand.
+- **Validated before any storage I/O:** `period` is `YYYY-MM-DD`; token and cost fields are missing, or
+  finite numbers in 0–1e15; `agent`, `modelName` and `modelsUsed[]` are strings of 1–200 characters;
+  `metadata` is an object. There are at most 1500 days, at most 50 breakdowns per day, at most 16 KiB of
+  JSON per day, and at most 2 MiB per body. The limits live in `core/python/ledger.py`, mirrored in the
+  Cloudflare Worker.
 - **Conditional write:** read `usage.db` along with its version (ETag or generation), apply the upsert, and
   write back only if the version hasn't changed. On a conflict, reload and redo, up to 5 times.
 - **Storage:** one SQLite file, `usage.db`, using [`schema.sql`](schema.sql). It can be read publicly, with
