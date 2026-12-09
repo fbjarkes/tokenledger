@@ -23,8 +23,8 @@ def _days():
 
 def test_upsert_is_idempotent_and_totals_match():
     days, db = _days(), _db()
-    first = ledger.apply(db, "h", days)
-    assert ledger.apply(db, "h", days) == first
+    first = ledger.apply(db, "h", days)["modelRows"]
+    assert ledger.apply(db, "h", days) == {"days": len(days), "modelRows": first, "stale": []}
     con = sqlite3.connect(db)
     total = json.load(open(SAMPLE))["totals"]["totalCost"]
     assert con.execute("SELECT COUNT(*) FROM daily").fetchone()[0] == len(days)
@@ -51,6 +51,58 @@ def test_parse_payload_rejects_garbage():
     for body in (b"", b"not json", b"[]", b'{"daily": 1}', b'{"daily": [{"nope": 1}]}', b'{"x": []}'):
         assert ledger.parse_payload(body) is None, body
     assert ledger.parse_payload(b'{"daily": []}') == []
+
+
+def test_stale_day_does_not_overwrite_newer_totals():
+    days, db = _days(), _db()
+    ledger.apply(db, "h", days)
+    old = json.loads(json.dumps(days[1]))
+    old["totalTokens"] -= 1                     # an earlier snapshot of the same day
+    old["modelBreakdowns"] = []
+    assert ledger.apply(db, "h", [old]) == {"days": 0, "modelRows": 0, "stale": [old["period"]]}
+    cheaper = dict(days[1], totalCost=0)        # same tokens, cost zeroed
+    assert ledger.apply(db, "h", [cheaper])["stale"] == [old["period"]]
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT totalTokens, totalCost FROM daily WHERE period=?",
+                       (old["period"],)).fetchone() == (days[1]["totalTokens"], days[1]["totalCost"])
+    assert con.execute("SELECT COUNT(*) FROM modelBreakdown WHERE period=?", (old["period"],)).fetchone()[0] > 0
+    grown = dict(days[1], totalTokens=days[1]["totalTokens"] + 5)
+    assert ledger.apply(db, "h", [grown])["days"] == 1
+
+
+def test_parse_payload_limits():
+    good = json.loads(open(SAMPLE).read())["daily"][1]
+
+    def body(**changes):
+        return json.dumps({"daily": [dict(good, **changes)]})
+
+    assert ledger.parse_payload(body()) is not None
+    bad = [
+        dict(period="yesterday"),
+        dict(period="2026-11-05; DROP"),
+        dict(agent=""),
+        dict(agent="x" * (ledger.MAX_STR + 1)),
+        dict(totalTokens="100"),
+        dict(totalTokens=-1),
+        dict(totalTokens=True),
+        dict(totalCost=float("inf")),
+        dict(totalTokens=10 ** 16),
+        dict(modelsUsed="claude"),
+        dict(modelsUsed=[1]),
+        dict(metadata=[1, 2]),
+        dict(modelBreakdowns={"a": 1}),
+        dict(modelBreakdowns=[{"modelName": "m"}] * (ledger.MAX_BREAKDOWNS + 1)),
+        dict(modelBreakdowns=[{"modelName": "m", "cost": "1"}]),
+        dict(modelBreakdowns=[{"modelName": 5}]),
+        dict(modelBreakdowns=["m"]),
+        dict(padding="x" * ledger.MAX_DAY_JSON),
+    ]
+    for changes in bad:
+        assert ledger.parse_payload(body(**changes)) is None, changes
+    too_many = json.dumps({"daily": [dict(good, period=f"2026-01-{i:02d}") for i in range(ledger.MAX_DAYS + 1)]})
+    assert ledger.parse_payload(too_many) is None
+    assert ledger.parse_payload(b" " * (ledger.MAX_BODY_BYTES + 1)) is None
+    assert ledger.parse_payload("[" * 100000) is None
 
 
 def test_host_for_auth():

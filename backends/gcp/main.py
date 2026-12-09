@@ -42,6 +42,8 @@ def handler(request):
     host = ledger.host_for_auth(request.headers.get("Authorization", ""))
     if not host:
         return reply(401, {"error": "unauthorized"})
+    if (request.content_length or 0) > ledger.MAX_BODY_BYTES:
+        return reply(413, {"error": "payload too large"})
     days = ledger.parse_payload(request.get_data())
     if days is None:
         return reply(400, {"error": "expected `ccusage daily --json` output"})
@@ -49,9 +51,9 @@ def handler(request):
     for attempt in range(5):
         try:
             gen = download()
-            rows = ledger.apply(LOCAL, host, days)
+            result = {"host": host, **ledger.apply(LOCAL, host, days)}
             upload(gen)
-            return reply(200, {"host": host, "days": len(days), "modelRows": rows})
+            return reply(200, result)
         except PreconditionFailed:
             time.sleep(0.2 * 2 ** attempt)       # someone else wrote first; reload and redo
     return reply(503, {"error": "write contention, retry later"})
