@@ -12,7 +12,7 @@ so any UI can be built separately and only needs to read it.
 |---|---|---|
 | What | A daily cron job (Linux), launchd agent (macOS) or scheduled task (Windows) that sends this machine's usage | The serverless backend (AWS Lambda + S3) that receives the pushes and stores `usage.db` |
 | How often | Once per machine. **This is the common case.** | Once to deploy. After that, only to register or revoke hosts, or to change the backend |
-| Needs | A clone of this repo, `bun`, `curl`, the ingest URL, and a token for this host | Cloud credentials (AWS `dev` profile), SAM CLI |
+| Needs | A clone of this repo, `bun`, `curl`, the ingest URL, and a token for this host | Cloud credentials (AWS `dev` profile), SAM CLI, [uv](https://docs.astral.sh/uv/), `openssl` |
 | Touches | Two gitignored files in the clone (`url`, `auth-header`), plus the crontab, launchd or Task Scheduler | `host_tokens.json`, `backends/`, the cloud account |
 
 > **For coding agents:** if you were asked to "set up tokenledger" or "start pushing usage" on a machine,
@@ -201,7 +201,9 @@ three scripts; check the latest with `bun x ccusage@latest --version`.
 
 # Part 2: Run the ingest service
 
-The operator's side. You need cloud credentials (for AWS: the `dev` profile) and the SAM CLI.
+The operator's side. You need cloud credentials (for AWS: the `dev` profile), the SAM CLI, and
+[uv](https://docs.astral.sh/uv/) (`scripts/new-host-token.sh` runs its Python through `uv run`; uv picks or downloads
+an interpreter itself).
 
 ```
 Linux host ─ cron ──────────┐
@@ -391,7 +393,7 @@ SELECT host, ROUND(SUM(totalCost), 2) FROM daily WHERE period >= strftime('%Y-%m
 # Development
 
 ```bash
-python3 tests/test_ledger.py      # or: pytest tests/
+uv run --no-project --python 3.13 tests/test_ledger.py   # 3.13 matches the Lambda runtime
 ```
 
 # License

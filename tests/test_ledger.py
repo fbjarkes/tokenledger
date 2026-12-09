@@ -1,4 +1,4 @@
-"""Unit tests for core/python/ledger.py. Run: python3 tests/test_ledger.py  (or pytest)."""
+"""Unit tests for core/python/ledger.py. Run: uv run --no-project --python 3.13 tests/test_ledger.py."""
 import hashlib
 import json
 import os

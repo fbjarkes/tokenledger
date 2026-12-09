@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Usage: scripts/new-host-token.sh <host-name>
-# Prints a new token for the host and adds its SHA-256 hash to host_tokens.json.
+# Needs: openssl, sha256sum, uv. Prints a new token for the host and adds its SHA-256 hash to host_tokens.json.
 set -euo pipefail
 host=${1:?usage: $0 <host-name>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 token=$(openssl rand -hex 32)
 hash=$(printf %s "$token" | sha256sum | cut -d' ' -f1)
-python3 - "$root/host_tokens.json" "$hash" "$host" <<'PY'
+uv run --no-project python - "$root/host_tokens.json" "$hash" "$host" <<'PY'
 import json, sys
 path, digest, host = sys.argv[1:]
 tokens = json.load(open(path))
