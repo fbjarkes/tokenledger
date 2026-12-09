@@ -1,23 +1,17 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: tokenledger - ccusage ingest into SQLite on S3
+Description: tokenledger - ccusage ingest into SQLite on S3, served via CloudFront
 
 Resources:
   DataBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub tokenledger-${AWS::AccountId}-${AWS::Region}
-      PublicAccessBlockConfiguration:   # allow a bucket *policy* for public read; ACLs stay blocked
+      PublicAccessBlockConfiguration:   # fully private; usage.db is served only through CloudFront (OAC)
         BlockPublicAcls: true
         IgnorePublicAcls: true
-        BlockPublicPolicy: false
-        RestrictPublicBuckets: false
-      CorsConfiguration:
-        CorsRules:
-          - AllowedMethods: [GET, HEAD]
-            AllowedOrigins: ["*"]
-            AllowedHeaders: [Range]
-            ExposedHeaders: [Content-Length, Content-Range, Accept-Ranges, ETag]
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
 
   DataBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -26,11 +20,83 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          - Sid: PublicReadUsageDb
+          - Sid: CloudFrontReadUsageDb
             Effect: Allow
-            Principal: "*"
+            Principal:
+              Service: cloudfront.amazonaws.com
             Action: s3:GetObject
-            Resource: !Sub ${DataBucket.Arn}/usage.db   # only this one object is public
+            Resource: !Sub ${DataBucket.Arn}/usage.db   # only this one object, only via this distribution
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DbDistribution}
+
+  DbOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub tokenledger-${AWS::Region}-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Edge cache: the object says max-age=60 (browsers), but each edge keeps it at least 5 min,
+  # so S3 sees at most ~1 GET per 5 min per edge location. Pushes are daily; 5 min staleness is fine.
+  # Query strings, headers and cookies are not in the cache key, so ?random=... can't bust the cache.
+  DbCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub tokenledger-${AWS::Region}-db
+        MinTTL: 300
+        DefaultTTL: 300
+        MaxTTL: 3600
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: false
+          EnableAcceptEncodingBrotli: false
+          CookiesConfig: { CookieBehavior: none }
+          HeadersConfig: { HeaderBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: none }
+
+  # CORS is answered by CloudFront, not S3. Only simple GET/HEAD (and single-range requests, which are
+  # CORS-safelisted) are supported; no preflight.
+  DbCorsPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub tokenledger-${AWS::Region}-cors
+        CorsConfig:
+          AccessControlAllowCredentials: false
+          AccessControlAllowOrigins: { Items: ["*"] }
+          AccessControlAllowMethods: { Items: [GET, HEAD] }
+          AccessControlAllowHeaders: { Items: [Range] }
+          AccessControlExposeHeaders: { Items: [Content-Length, Content-Range, Accept-Ranges, ETag] }
+          OriginOverride: true
+
+  DbDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: tokenledger usage.db
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100      # cheapest edges only (NA/EU/Israel); others still served, from farther away
+        Origins:
+          - Id: data
+            DomainName: !GetAtt DataBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt DbOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: data
+          ViewerProtocolPolicy: https-only
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: !Ref DbCachePolicy
+          ResponseHeadersPolicyId: !Ref DbCorsPolicy
+        CustomErrorResponses:           # cache S3's 403 for other paths so probing doesn't reach S3 each time
+          - ErrorCode: 403
+            ErrorCachingMinTTL: 300
 
   IngestLogs:
     Type: AWS::Logs::LogGroup
@@ -70,4 +136,6 @@ Outputs:
   IngestUrl:
     Value: !GetAtt IngestFunctionUrl.FunctionUrl
   DbUrl:
-    Value: !Sub https://${DataBucket.RegionalDomainName}/usage.db
+    Value: !Sub https://${DbDistribution.DomainName}/usage.db
+  DistributionId:
+    Value: !Ref DbDistribution

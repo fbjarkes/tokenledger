@@ -215,7 +215,7 @@ Win11 host ─ Task Scheduler ┤  curl POST + per-host bearer token
         └───────────────────────────────────────────────────┘
           token → host;  read usage.db (+version) → upsert → conditional write (retry on conflict)
                             ▼
-                  usage.db   (public read-only)
+                  usage.db   (public read-only; AWS: via CloudFront)
                             ▲
            any UI (sql.js / sql.js-httpvfs, sqlite3 CLI, Grafana, …)
 ```
@@ -257,6 +257,10 @@ make deploy                                                  # afterwards
 - In the guided deploy, answer **y** to "Function Url has no authentication. Is this okay?". The bearer token is
   checked in code. The default **N** aborts with "Security Constraints Not Satisfied".
 - The `IngestUrl` output is what hosts put in `url`. `DbUrl` is the public `usage.db`.
+- `usage.db` is served only through CloudFront (Origin Access Control); the bucket itself is private. The edge
+  caches it for 5 minutes. CloudFront's own spend is not capped by the stack: subscribe the distribution to a
+  CloudFront **flat-rate plan** (Free tier: no overage, traffic past the allowance is throttled) in the console,
+  or attach a WAF rate-based rule (the web ACL must be created in `us-east-1`).
 - To look the URL up later:
   ```bash
   aws cloudformation describe-stacks --stack-name tokenledger --region eu-north-1 \
@@ -362,7 +366,7 @@ package; those copies are gitignored. The Cloudflare Worker imports the shared f
 # Reading the data
 
 The UI is a separate project; it only needs the public `usage.db`. The URL depends on the backend:
-- AWS: `https://tokenledger-<account>-<region>.s3.<region>.amazonaws.com/usage.db`
+- AWS: `https://<distribution>.cloudfront.net/usage.db` (the stack's `DbUrl` output)
 - Cloudflare: `https://<r2-custom-domain>/usage.db`
 - GCP: `https://storage.googleapis.com/tokenledger-<project>/usage.db`
 
